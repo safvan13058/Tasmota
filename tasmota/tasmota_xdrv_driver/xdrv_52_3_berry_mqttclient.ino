@@ -193,10 +193,15 @@ struct BerryMqttClient {
 
 #if defined(USE_MQTT_CLIENT_CERT)
       loadTlsDir();
-      if ((nullptr != AWS_IoT_Private_Key) && (nullptr != AWS_IoT_Client_Certificate)) {
-        wifi_tls->setClientECCert(AWS_IoT_Client_Certificate,
-                                  AWS_IoT_Private_Key,
-                                  0xFFFF, 0);
+      if (((nullptr != AWS_IoT_Private_Key) || (nullptr != AWS_IoT_RSA_Private_Key)) &&
+          (nullptr != AWS_IoT_Client_Certificate)) {
+        if (nullptr != AWS_IoT_RSA_Private_Key) {
+          wifi_tls->setClientRSACert(AWS_IoT_Client_Certificate, AWS_IoT_RSA_Private_Key);
+        } else {
+          wifi_tls->setClientECCert(AWS_IoT_Client_Certificate,
+                                    AWS_IoT_Private_Key,
+                                    0xFFFF, 0);
+        }
 #ifdef USE_MQTT_AWS_IOT
         if (aws_iot_host) {
           conn_user = nullptr;

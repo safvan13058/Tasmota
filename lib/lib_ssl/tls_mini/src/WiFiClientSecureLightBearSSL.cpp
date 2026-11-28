@@ -203,6 +203,7 @@ void WiFiClientSecure_light::_clear() {
   memset(_recv_fingerprint, 0, sizeof(_recv_fingerprint)); // don't leave the received fingerprint uninitialized
   _chain_P = nullptr;
   _sk_ec_P = nullptr;
+  _sk_rsa_P = nullptr;
   _ta_P = nullptr;
   _ta_size = 0;
   _max_thunkstack_use = 0;
@@ -249,8 +250,15 @@ void WiFiClientSecure_light::setClientECCert(const br_x509_certificate *cert, co
                                           unsigned allowed_usages, unsigned cert_issuer_key_type) {
   _chain_P = cert;
   _sk_ec_P = sk;
+  _sk_rsa_P = nullptr;
   _allowed_usages = allowed_usages;
   _cert_issuer_key_type = cert_issuer_key_type;
+}
+
+void WiFiClientSecure_light::setClientRSACert(const br_x509_certificate *cert, const br_rsa_private_key *sk) {
+  _chain_P = cert;
+  _sk_rsa_P = sk;
+  _sk_ec_P = nullptr;
 }
 
 void WiFiClientSecure_light::setTrustAnchor(const br_x509_trust_anchor *ta, size_t ta_size) {
@@ -1025,11 +1033,15 @@ bool WiFiClientSecure_light::_connectSSL(const char* hostName) {
     LOG_HEAP_SIZE("_connectSSL before PrivKey allocation");
   #if defined(USE_MQTT_CLIENT_CERT)
     // ============================================================
-    // Set the EC Private Key, only USE_MQTT_CLIENT_CERT
-    // limited to P256 curve
-    br_ssl_client_set_single_ec(_sc.get(), _chain_P, 1,
-                                _sk_ec_P, _allowed_usages,
-                                _cert_issuer_key_type, &br_ec_p256_m15, br_ecdsa_sign_asn1_get_default());
+    if (_sk_rsa_P != nullptr) {
+      br_ssl_client_set_single_rsa(_sc.get(), _chain_P, 1, _sk_rsa_P,
+                                   br_rsa_pkcs1_sign_get_default());
+    } else if (_sk_ec_P != nullptr) {
+      // The EC client-certificate path supports P-256 only.
+      br_ssl_client_set_single_ec(_sc.get(), _chain_P, 1,
+                                  _sk_ec_P, _allowed_usages,
+                                  _cert_issuer_key_type, &br_ec_p256_m15, br_ecdsa_sign_asn1_get_default());
+    }
   #endif // USE_MQTT_CLIENT_CERT
 
     // ============================================================
