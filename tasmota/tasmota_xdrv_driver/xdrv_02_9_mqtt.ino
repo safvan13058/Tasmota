@@ -23,6 +23,10 @@
 
 // #define DEBUG_DUMP_TLS    // allow dumping of TLS Flash keys
 
+#if defined(USE_MQTT_TLS) && defined(USE_MQTT_CLIENT_CERT) && defined(USE_MQTT_CLIENT_CERT_EMBEDDED)
+#include "mqtt_client_cert.h"
+#endif
+
 #ifdef USE_MQTT_TLS
 #include "WiFiClientSecureLightBearSSL.h"
 BearSSL::WiFiClientSecure_light *tlsClient;
@@ -289,6 +293,19 @@ void MqttLogWirePacket(bool tx, const uint8_t *data, uint32_t len)
 
 void MqttInit(void)
 {
+#if defined(USE_MQTT_TLS) && defined(USE_MQTT_CLIENT_CERT) && defined(USE_MQTT_CLIENT_CERT_EMBEDDED)
+  // Use the compiled-in broker when no MQTT host/port has been saved yet.
+  // Existing user-configured MQTT settings remain unchanged.
+  if (!strlen(SettingsText(SET_MQTT_HOST)))
+  {
+    SettingsUpdateText(SET_MQTT_HOST, MQTT_EMBEDDED_BROKER_HOST);
+  }
+  if (!Settings->mqtt_port)
+  {
+    Settings->mqtt_port = MQTT_EMBEDDED_BROKER_PORT;
+  }
+#endif
+
   // Force buffer size since the #define may not be visible from Arduino lib
   MqttClient.setBufferSize(MQTT_MAX_PACKET_SIZE);
   MqttClient.setMaxIncomingPacketSize(MQTT_MAX_PACKET_SIZE);
