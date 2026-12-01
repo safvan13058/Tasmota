@@ -137,7 +137,7 @@
 
 #define MQTT_WIFI_CLIENT_TIMEOUT 200             // [MqttWifiTimeout] Number of milliseconds before Mqtt Wi-Fi timeout
 
-#define MQTT_HOST              "xxxxxxxxxxxx-ats.iot.eu-west-1.amazonaws.com" // [MqttHost]
+#define MQTT_HOST              "an1ua1ij15hp7-ats.iot.ap-south-1.amazonaws.com" // [MqttHost]
 
 #define MQTT_FINGERPRINT1      0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00  // [MqttFingerprint1] (auto-learn)
 #define MQTT_FINGERPRINT2      0xDA,0x39,0xA3,0xEE,0x5E,0x6B,0x4B,0x0D,0x32,0x55,0xBF,0xEF,0x95,0x60,0x18,0x90,0xAF,0xD8,0x07,0x09  // [MqttFingerprint2] (invalid - value from sha1(""))
@@ -500,10 +500,10 @@
 //  #define USE_MQTT_AWS_IOT_LIGHT                 // Enable MQTT for AWS IoT in light mode, with user/password instead of private certificate
 #define USE_MQTT_CLIENT_CERT
 #define USE_MQTT_CLIENT_CERT_EMBEDDED                     // Enable MQTT with custom client certificate - requires a private key (+11.9k code, +0.4k mem)
-//  #define USE_MQTT_AWS_IOT                       // [Deprecated] Enable MQTT for AWS IoT - it includes USE_MQTT_CLIENT_CERT but it forces no user account/password
+#define USE_MQTT_AWS_IOT                       // [Deprecated] Enable MQTT for AWS IoT - it includes USE_MQTT_CLIENT_CERT but it forces no user account/password
                                                    //   Note: you need to generate a private key + certificate per device and update 'tasmota/tasmota_aws_iot.cpp'
                                                    //   Full documentation here: https://github.com/arendst/Tasmota/wiki/AWS-IoT
-// Certificate-only AWS IoT configuration. Change MQTT_HOST above when using another endpoint.
+// Certificate-only AWS IoT sample. Keep MQTT_HOST empty until the real endpoint is known.
 // The following are examples only; do not uncomment or use them as credentials:
 //   MqttHost xxxxxxxxxxxxxx-ats.iot.eu-central-1.amazonaws.com
 //   MqttPort 8883
@@ -1477,6 +1477,7 @@
                                                   // Assistant climate discovery config (with all its state/command
                                                   // value-mapping templates) does not fit in 1200, or even 3200, bytes.
                                                   // Only applies when this driver is enabled, to keep the default
+                                        
                                                   // 1200 for everyone else.
 #endif  // USE_MIEL_HVAC
 
