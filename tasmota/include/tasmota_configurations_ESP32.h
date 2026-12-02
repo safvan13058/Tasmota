@@ -510,6 +510,11 @@
 #undef FALLBACK_MODULE
 #define FALLBACK_MODULE        WEMOS             // [Module2] Select default module on fast reboot where USER_MODULE is user template
 
+#ifdef FIRMWARE_ZB_GW03_EN
+  #undef MODULE
+  #define MODULE               USER_MODULE       // Apply the ZB-GW03 user template on a fresh configuration
+#endif
+
 #define USE_INFLUXDB                             // Enable influxdb support (+5k code)
 
 #undef USE_DOMOTICZ
