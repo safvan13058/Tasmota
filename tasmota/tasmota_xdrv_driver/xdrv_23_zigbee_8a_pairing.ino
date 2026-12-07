@@ -31,6 +31,17 @@ void ZbPairLeave(uint16_t shortaddr) {
 #endif
 }
 
+// Forget only the matching IEEE device; short addresses can be reused by another device.
+void ZbPairForget(uint64_t ieee) {
+  const Z_Device &device = zigbee_devices.findLongAddr(ieee);
+  if (device.valid() && device.shortaddr != BAD_SHORTADDR && device.shortaddr != 0) {
+    uint16_t shortaddr = device.shortaddr;
+    if (zigbee_devices.removeDevice(shortaddr)) {
+      saveZigbeeDevices();
+    }
+  }
+}
+
 void ZbPairPublish(const char *state, uint64_t ieee, uint16_t shortaddr) {
   Response_P(PSTR("{\"ZbPair\":{\"IEEEAddr\":\"0x%_X\",\"ShortAddr\":\"0x%04X\",\"State\":\"%s\"}}"),
              &ieee, shortaddr, state);
@@ -60,6 +71,7 @@ bool ZbPairGate(uint16_t shortaddr, uint64_t ieee) {
   }
   // A full queue must never admit a new device.
   ZbPairLeave(shortaddr);
+  ZbPairForget(ieee);
   ZbPairPublish("RejectedFull", ieee, shortaddr);
   return true;
 }
@@ -77,6 +89,7 @@ void ZbPairUpdate(void) {
         (int32_t)(millis() - candidate.deadline) >= 0) {
       candidate.rejected = true;
       ZbPairLeave(candidate.shortaddr);
+      ZbPairForget(candidate.ieee);
       ZbPairPublish("TimedOut", candidate.ieee, candidate.shortaddr);
     }
   }
@@ -106,6 +119,7 @@ void ZbPairDecision(bool approve) {
       } else {
         candidate.rejected = true;
         ZbPairLeave(shortaddr);
+        ZbPairForget(ieee);
         ZbPairPublish("Rejected", ieee, shortaddr);
       }
       ResponseCmndDone();
