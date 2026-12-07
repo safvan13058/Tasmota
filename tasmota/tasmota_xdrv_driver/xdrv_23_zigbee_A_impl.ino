@@ -35,7 +35,7 @@ const char kZbCommands[] PROGMEM = D_PRFX_ZB "|"    // prefix
 #ifdef USE_ZIGBEE_EZSP
   D_CMND_ZIGBEE_EZSP_SEND "|" D_CMND_ZIGBEE_EZSP_RECEIVE "|" D_CMND_ZIGBEE_EZSP_LISTEN "|"
 #endif // USE_ZIGBEE_EZSP
-  D_CMND_ZIGBEE_PERMITJOIN "|"
+  D_CMND_ZIGBEE_PERMITJOIN "|" "PairApprove|PairReject|"
   D_CMND_ZIGBEE_STATUS "|" D_CMND_ZIGBEE_RESET "|" D_CMND_ZIGBEE_SEND "|" D_CMND_ZIGBEE_PROBE "|"
   D_CMND_ZIGBEE_INFO "|" D_CMND_ZIGBEE_FORGET "|" D_CMND_ZIGBEE_SAVE "|" D_CMND_ZIGBEE_NAME "|"
   D_CMND_ZIGBEE_BIND "|" D_CMND_ZIGBEE_UNBIND "|" D_CMND_ZIGBEE_PING "|" D_CMND_ZIGBEE_MODELID "|"
@@ -61,7 +61,7 @@ void (* const ZigbeeCommand[])(void) PROGMEM = {
 #ifdef USE_ZIGBEE_EZSP
   &CmndZbEZSPSend, &CmndZbEZSPReceive, &CmndZbEZSPListen,
 #endif // USE_ZIGBEE_EZSP
-  &CmndZbPermitJoin,
+  &CmndZbPermitJoin, &CmndZbPairApprove, &CmndZbPairReject,
   &CmndZbStatus, &CmndZbReset, &CmndZbSend, &CmndZbProbe,
   &CmndZbInfo, &CmndZbForget, &CmndZbSave, &CmndZbName,
   &CmndZbBind, &CmndZbUnbind, &CmndZbPing, &CmndZbModelId,
@@ -1024,26 +1024,7 @@ void CmndZbLeave(void) {
   uint16_t shortaddr = zigbee_devices.parseDeviceFromName(XdrvMailbox.data, nullptr, nullptr, XdrvMailbox.payload).shortaddr;
   if (BAD_SHORTADDR == shortaddr) { ResponseCmndChar_P(PSTR(D_ZIGBEE_UNKNOWN_DEVICE)); return; }
 
-#ifdef USE_ZIGBEE_ZNP
-  SBuffer buf(14);
-  buf.add8(Z_SREQ | Z_ZDO);             // 25
-  buf.add8(ZDO_MGMT_LEAVE_REQ);         // 34
-  buf.add16(shortaddr);                 // shortaddr
-  buf.add64(0);                         // remove self
-  buf.add8(0x00);                       // don't rejoin and don't remove children
-
-  ZigbeeZNPSend(buf.getBuffer(), buf.len());
-#endif // USE_ZIGBEE_ZNP
-
-
-#ifdef USE_ZIGBEE_EZSP
-  // ZDO message payload (see Zigbee spec 2.4.3.3.4)
-  SBuffer buf(10);
-  buf.add64(0);                         // remove self
-  buf.add8(0x00);                       // don't rejoin and don't remove children
-
-  EZ_SendZDO(shortaddr, ZDO_MGMT_LEAVE_REQ, buf.getBuffer(), buf.len());
-#endif // USE_ZIGBEE_EZSP
+  ZbPairLeave(shortaddr);
 
   ResponseCmndDone();
 }
@@ -1631,6 +1612,8 @@ void CmndZbPermitJoin(void) {
     }
     duration = 0xFF;                    // unlimited time
   }
+
+  if (duration) { ZbPairReset(); }
 
 // ZNP Version
 #ifdef USE_ZIGBEE_ZNP
@@ -2490,6 +2473,7 @@ bool Xdrv23(uint32_t function) {
           ZigbeeInputLoop();
           ZigbeeOutputLoop();   // send any outstanding data
           ZigbeePermitJoinUpdate();   // timer for permit join
+          ZbPairUpdate();
         }
         if (zigbee.state_machine) {
           ZigbeeStateMachine_Run();

@@ -1003,6 +1003,8 @@ int32_t Z_ReceiveEndDeviceAnnonce(int32_t res, const SBuffer &buf) {
   uint8_t           capabilities = buf.get8(10);
 #endif
 
+  if (ZbPairGate(nwkAddr, ieeeAddr)) { return -1; }
+
   // record if we already knew the ieeeAddr for this device
   // this will influence the decision whether we do auto-binding or not
   const Z_Device & device_before = zigbee_devices.findShortAddr(nwkAddr);
@@ -1048,6 +1050,8 @@ int32_t ZNP_ReceiveTCDevInd(int32_t res, const SBuffer &buf) {
   Z_ShortAddress    srcAddr = buf.get16(2);
   Z_IEEEAddress     ieeeAddr = buf.get64(4);
   Z_ShortAddress    parentNw = buf.get16(12);
+
+  if (ZbPairGate(srcAddr, ieeeAddr)) { return -1; }
 
   zigbee_devices.updateDevice(srcAddr, ieeeAddr);
   // device is reachable
@@ -1705,6 +1709,7 @@ int32_t EZ_ReceiveTCJoinHandler(int32_t res, const SBuffer &buf) {
   uint16_t      parentNw = buf.get16(14);
 
   if (EMBER_DEVICE_LEFT != status) {    // ignore message if the device is leaving
+    if (ZbPairGate(srcAddr, ieeeAddr)) { return -1; }
     zigbee_devices.updateDevice(srcAddr, ieeeAddr);
 
     Response_P(PSTR("{\"" D_JSON_ZIGBEE_STATE "\":{"
@@ -1728,6 +1733,7 @@ int32_t EZ_ReceiveTCJoinHandler(int32_t res, const SBuffer &buf) {
 // This code is common to ZNP and EZSP
 void Z_IncomingMessage(class ZCLFrame &zcl_received) {
   uint16_t srcaddr = zcl_received.getSrcAddr();
+  if (ZbPairBlockedShortAddr(srcaddr)) { return; }
   uint16_t groupid = zcl_received.getGroupAddr();
   uint16_t clusterid = zcl_received.getClusterId();
   uint8_t  linkquality = zcl_received.getLinkQuality();

@@ -125,6 +125,14 @@ public:
 struct ZigbeeStatus zigbee;
 SBuffer *zigbee_buffer = nullptr;
 
+bool ZbPairGate(uint16_t shortaddr, uint64_t ieee);
+bool ZbPairBlockedShortAddr(uint16_t shortaddr);
+void ZbPairLeave(uint16_t shortaddr);
+void ZbPairUpdate(void);
+void ZbPairReset(void);
+void CmndZbPairApprove(void);
+void CmndZbPairReject(void);
+
 void zigbeeZCLSendCmd(ZCLFrame &msg);
 void ZigbeeZCLSend_Raw(const ZCLFrame &zcl);
 bool ZbAppendWriteBuf(SBuffer & buf, const Z_attribute & attr, bool prepend_status_ok = false);
