@@ -631,6 +631,10 @@ void Z_Device::jsonPublishAttrList(const char * json_prefix, const Z_attribute_l
 
   // Add "Device":"0x...."
   ResponseAppend_P(PSTR("\"" D_JSON_ZIGBEE_DEVICE "\":\"0x%04X\","), shortaddr);
+  // ZbInfo already carries IEEEAddr in its attributes; do not duplicate it.
+  if (attr_list.findAttribute(PSTR("IEEEAddr")) == nullptr) {
+    ResponseAppend_P(PSTR("\"IEEEAddr\":\"0x%_X\","), &longaddr);
+  }
   // Add "Name":"xxx" if name is present
   if (local_friendfly_name) {
     ResponseAppend_P(PSTR("\"" D_JSON_ZIGBEE_NAME "\":\"%s\","), EscapeJSONString(local_friendfly_name).c_str());
@@ -729,14 +733,15 @@ void Z_Devices::clean(void) {
 // In case the device is not found, the parsed 0x.... short address is passed to *parsed_shortaddr
 Z_Device & Z_Devices::parseDeviceFromName(const char * param, uint16_t * parsed_shortaddr, uint8_t * ep, int32_t mailbox_payload) {
   if (ep) { *ep = 0; }   // mark as not found
+  if (parsed_shortaddr != nullptr) { *parsed_shortaddr = BAD_SHORTADDR; }
   if (nullptr == param) { return device_unk; }
   size_t param_len = strlen(param);
   char dataBuf[param_len + 1];
   strlcpy(dataBuf, param, sizeof(dataBuf));
   TrimSpace(dataBuf);
-  if (parsed_shortaddr != nullptr) { *parsed_shortaddr = BAD_SHORTADDR; }   // if it goes wrong, mark as bad
 
-  if ((dataBuf[0] >= '0') && (dataBuf[0] <= '9') && (strlen(dataBuf) < 4)) {
+  if ((dataBuf[0] >= '0') && (dataBuf[0] <= '9') && (strlen(dataBuf) < 4) &&
+      (strspn(dataBuf, "0123456789") == strlen(dataBuf))) {
     // simple number 0..99
     if ((mailbox_payload > 0) && (mailbox_payload <= 99)) {
       return isKnownIndexDevice(mailbox_payload - 1);
@@ -744,16 +749,22 @@ Z_Device & Z_Devices::parseDeviceFromName(const char * param, uint16_t * parsed_
       return device_unk;
     }
   } else if ((dataBuf[0] == '0') && ((dataBuf[1] == 'x') || (dataBuf[1] == 'X'))) {
-    // starts with 0x
-    if (strlen(dataBuf) < 18) {
-      // expect a short address
-      uint16_t shortaddr = strtoull(dataBuf, nullptr, 0);
+    // Short addresses have 1..4 hex digits; IEEE addresses have 5..16.
+    // Validate before converting so malformed/overflowing IEEE addresses cannot
+    // accidentally select a device with the same low 16 bits.
+    size_t digits = strlen(dataBuf) - 2;
+    if ((digits == 0) || (digits > 16)) { return device_unk; }
+    for (size_t i = 2; i < digits + 2; i++) {
+      if (!isxdigit((unsigned char)dataBuf[i])) { return device_unk; }
+    }
+    uint64_t address = strtoull(dataBuf, nullptr, 16);
+    if (digits <= 4) {
+      uint16_t shortaddr = address;
       if (parsed_shortaddr != nullptr) { *parsed_shortaddr = shortaddr; }   // return the parsed shortaddr even if the device doesn't exist
       return (Z_Device&) findShortAddr(shortaddr);   // if not found, it reverts to the unknown_device with address BAD_SHORTADDR
     } else {
-      // expect a long address
-      uint64_t longaddr = strtoull(dataBuf, nullptr, 0);
-      return isKnownLongAddrDevice(longaddr);
+      // Resolve the stable IEEE address to the device's current short address.
+      return isKnownLongAddrDevice(address);
     }
   } else {
     // expect a Friendly Name
@@ -889,9 +900,9 @@ void Z_Device::jsonDumpSingleDevice(Z_attribute_list & attr_list, uint32_t dump_
   if (add_name) {
     jsonAddDeviceNamme(attr_list);
   }
+  jsonAddIEEE(attr_list);
   if (dump_mode >= 2) {
     jsonAddEPName(attr_list);
-    jsonAddIEEE(attr_list);
     jsonAddModelManuf(attr_list);
     jsonAddEndpoints(attr_list);
     jsonAddConfig(attr_list);

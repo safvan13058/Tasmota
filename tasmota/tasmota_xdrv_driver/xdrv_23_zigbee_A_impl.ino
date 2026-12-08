@@ -334,6 +334,18 @@ bool ZbAppendWriteBuf(SBuffer & buf, const Z_attribute & attr, bool prepend_stat
 }
 
 //
+// Include both device identifiers in successful ZbSend responses. Groups have
+// no IEEE address and retain the existing response.
+void ZbSendResponseDone(const class ZCLFrame & zcl) {
+  if (zcl.validShortaddr()) {
+    uint64_t ieeeaddr = (zcl.shortaddr == localShortAddr) ? localIEEEAddr : zigbee_devices.findShortAddr(zcl.shortaddr).longaddr;
+    Response_P(PSTR("{\"%s\":{\"Device\":\"0x%04X\",\"IEEEAddr\":\"0x%_X\",\"Status\":\"" D_JSON_DONE "\"}}"),
+               XdrvMailbox.command, zcl.shortaddr, &ieeeaddr);
+  } else {
+    ResponseCmndDone();
+  }
+}
+
 // Parse "Report", "Write", "Response" or "Config" attribute
 // Operation is one of: ZCL_REPORT_ATTRIBUTES (0x0A), ZCL_WRITE_ATTRIBUTES (0x02) or ZCL_READ_ATTRIBUTES_RESPONSE (0x01)
 //
@@ -475,7 +487,7 @@ void ZbSendReportWrite(class JsonParserToken val_pubwrite, class ZCLFrame & zcl)
 
   // all good, send the packet
   zigbeeZCLSendCmd(zcl);
-  ResponseCmndDone();
+  ZbSendResponseDone(zcl);
 }
 
 // Parse the "Send" attribute and send the command
@@ -606,7 +618,7 @@ void ZbSendSend(class JsonParserToken val_cmd, ZCLFrame & zcl) {
     return;
   }
 
-  ResponseCmndDone();
+  ZbSendResponseDone(zcl);
 }
 
 // Parse the "Send" attribute and send the command
@@ -710,7 +722,7 @@ void ZbSendRead(JsonParserToken val_attr, ZCLFrame & zcl) {
     zcl.payload.setLen(0);   // clear any previous buffer
     zcl.payload.addBuffer(attrs, attrs_len);
     zigbeeZCLSendCmd(zcl);
-    ResponseCmndDone();
+    ZbSendResponseDone(zcl);
   } else {
     ResponseCmndChar_P(PSTR(D_ZIGBEE_MISSING_PARAM));
   }
