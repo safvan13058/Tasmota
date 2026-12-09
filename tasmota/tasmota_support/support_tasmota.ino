@@ -1248,7 +1248,7 @@ void PerformEverySecond(void)
       if (TasmotaGlobal.tele_period >= Settings->tele_period) {
         TasmotaGlobal.tele_period = 0;
 
-        MqttPublishTeleState();
+        // MqttPublishTeleState();
         MqttPublishTeleperiodSensor();
 
         XsnsXdrvCall(FUNC_AFTER_TELEPERIOD);
