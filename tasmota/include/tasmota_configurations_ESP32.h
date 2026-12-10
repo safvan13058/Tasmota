@@ -31,6 +31,7 @@
 \*********************************************************************************************/
 
 #ifdef FIRMWARE_SAFEBOOT
+#undef USE_AIZO_MCU                              // Recovery firmware must not drive the external MCU
 
 #ifndef CODE_IMAGE_STR
   #define CODE_IMAGE_STR "safeboot"

@@ -244,6 +244,7 @@ enum UserSelectablePins {
   GPIO_MIEL_HVAC_MB_TX, GPIO_MIEL_HVAC_MB_RX, GPIO_MIEL_HVAC_MB_TXEN,  // Mitsubishi Electric HVAC Modbus RTU slave
 #endif
   GPIO_CC1101_CS,                       // CC1101 SPI chip select
+  GPIO_AIZO_TX, GPIO_AIZO_RX,           // Aizo switch MCU serial interface (append to preserve GPIO IDs)
   GPIO_SENSOR_END };
 
 // Error as warning to rethink GPIO usage with max 2045
@@ -529,6 +530,7 @@ const char kSensorNames[] PROGMEM =
   D_SENSOR_MIEL_HVAC_MB_TX "|" D_SENSOR_MIEL_HVAC_MB_RX "|" D_SENSOR_MIEL_HVAC_MB_TXEN "|"
 #endif
   D_SENSOR_CC1101_CS "|"
+  "Aizo Tx|Aizo Rx|"
 ;
 
 const char kSensorNamesFixed[] PROGMEM =
@@ -860,6 +862,10 @@ const uint16_t kGpioNiceList[] PROGMEM = {
 #ifdef USE_TUYA_MCU
   AGPIO(GPIO_TUYA_TX),                           // Tuya Serial interface
   AGPIO(GPIO_TUYA_RX),                           // Tuya Serial interface
+#endif
+#ifdef USE_AIZO_MCU
+  AGPIO(GPIO_AIZO_TX),
+  AGPIO(GPIO_AIZO_RX),
 #endif
 #ifdef USE_EXS_DIMMER
   AGPIO(GPIO_EXS_ENABLE),                        // EXS MCU Enable

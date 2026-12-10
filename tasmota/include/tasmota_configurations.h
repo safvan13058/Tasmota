@@ -852,6 +852,7 @@
 
 #ifndef FIRMWARE_MINICUSTOM
 #ifdef FIRMWARE_MINIMAL
+#undef USE_AIZO_MCU                              // Recovery images must not drive the external switch MCU
 
 #ifndef CODE_IMAGE_STR
   #define CODE_IMAGE_STR "minimal"
@@ -990,6 +991,7 @@
 \*********************************************************************************************/
 
 #ifdef FIRMWARE_MINICUSTOM
+#undef USE_AIZO_MCU
 #define FIRMWARE_MINIMAL
 
 #ifndef CODE_IMAGE_STR
