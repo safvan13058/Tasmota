@@ -31,6 +31,10 @@
 #include "WiFiClientSecureLightBearSSL.h"
 BearSSL::WiFiClientSecure_light *tlsClient;
 #endif
+#ifdef USE_MQTT_CLIENT_CERT_FILESYSTEM
+#include "aizo_tls_identity.h"
+static AizoTlsIdentity AizoDeviceIdentity;
+#endif
 WiFiClient EspClient; // Wifi Client - non-TLS
 
 #ifdef USE_MQTT_AZURE_IOT
@@ -293,6 +297,14 @@ void MqttLogWirePacket(bool tx, const uint8_t *data, uint32_t len)
 
 void MqttInit(void)
 {
+#ifdef USE_AIZO_BLE_PROVISIONING
+  // Commissioning is certificate-only even when upgrading saved non-TLS settings.
+  Settings->flag4.mqtt_tls = true;
+  Settings->flag5.tls_use_fingerprint = false;
+  Settings->flag4.mqtt_no_retain = true;
+  Settings->mqtt_port = 8883;
+  if (!strlen(SettingsText(SET_MQTT_HOST))) { SettingsUpdateText(SET_MQTT_HOST, MQTT_HOST); }
+#endif
 #if defined(USE_MQTT_TLS) && defined(USE_MQTT_CLIENT_CERT) && defined(USE_MQTT_CLIENT_CERT_EMBEDDED)
   // Use the compiled-in broker when no MQTT host/port has been saved yet.
   // Existing user-configured MQTT settings remain unchanged.
@@ -1740,6 +1752,10 @@ void MqttConnected(void)
 
 void MqttReconnect(void)
 {
+#ifdef USE_AIZO_BLE_PROVISIONING
+  // Provisioning owns its own MQTT connection until a registered identity exists.
+  if (!AizoDeviceIdentity.key) { return; }
+#endif
   if (!strlen(TasmotaGlobal.mqtt_client))
   { // Do it here as it needs the MAC address from a possible hosted MCU available after WiFi connection
     Format(TasmotaGlobal.mqtt_client, SettingsText(SET_MQTT_CLIENT), sizeof(TasmotaGlobal.mqtt_client));
@@ -1759,7 +1775,7 @@ void MqttReconnect(void)
     {
       Mqtt.allowed = false;
     }
-#if defined(USE_MQTT_TLS) && defined(USE_MQTT_AWS_IOT)
+#if defined(USE_MQTT_TLS) && defined(USE_MQTT_AWS_IOT) && !defined(USE_AIZO_BLE_PROVISIONING)
     // don't enable MQTT for AWS IoT if Private Key or Certificate are not set
     if (Mqtt.mqtt_tls)
     {
@@ -1846,7 +1862,7 @@ void MqttReconnect(void)
     if (((nullptr != AWS_IoT_Private_Key) || (nullptr != AWS_IoT_RSA_Private_Key)) &&
         (nullptr != AWS_IoT_Client_Certificate))
     {
-#ifdef USE_MQTT_AWS_IOT
+#if defined(USE_MQTT_AWS_IOT) || defined(USE_AIZO_BLE_PROVISIONING)
       // if private key is there, we remove user/pwd
       mqtt_user = nullptr;
       mqtt_pwd = nullptr;
@@ -2845,6 +2861,37 @@ static br_x509_certificate CHAIN[] = {
 // and calculate the appropriate data structures for AWS_IoT_Private_Key and AWS_IoT_Client_Certificate
 void loadTlsDir(void)
 {
+#ifdef USE_MQTT_CLIENT_CERT_FILESYSTEM
+  AWS_IoT_Private_Key = nullptr;
+  AWS_IoT_RSA_Private_Key = nullptr;
+  AWS_IoT_Client_Certificate = nullptr;
+  if (!AizoDeviceIdentity.key) {
+    size_t length = TfsFileSize(AIZO_IDENTITY_FILE);
+    if (!length || length > 12288) { return; }
+    char *buffer = (char*)calloc(length + 1, 1);
+    if (!buffer) { return; }
+    bool loaded = TfsLoadFile(AIZO_IDENTITY_FILE, (uint8_t*)buffer, length);
+    if (loaded) {
+      JsonParser parser(buffer);
+      JsonParserObject root = parser.getRootObject();
+      String expectedThing = WiFi.macAddress();
+      expectedThing.replace(":", ""); expectedThing.toUpperCase();
+      loaded = root && expectedThing == root["thingName"].getStr() &&
+               root["certificatePem"].isStr() && root["privateKey"].isStr() &&
+               AizoDeviceIdentity.load(root["certificatePem"].getStr(), root["privateKey"].getStr());
+    }
+    memset(buffer, 0, length);
+    free(buffer);
+    if (!loaded) {
+      AddLog(LOG_LEVEL_ERROR, PSTR("TLS: Invalid filesystem MQTT identity"));
+      return;
+    }
+  }
+  AWS_IoT_Private_Key = br_skey_decoder_get_ec(AizoDeviceIdentity.key);
+  AWS_IoT_RSA_Private_Key = br_skey_decoder_get_rsa(AizoDeviceIdentity.key);
+  AWS_IoT_Client_Certificate = &AizoDeviceIdentity.certificate;
+  return;
+#endif
 #ifdef USE_MQTT_CLIENT_CERT_EMBEDDED
   if (!LoadEmbeddedMqttClientPrivateKey() || !LoadEmbeddedMqttClientCertificate())
   {

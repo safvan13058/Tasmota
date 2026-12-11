@@ -502,8 +502,28 @@
 //  #define USE_MQTT_TLS_CA_CERT                   // [DEPRECATED] Now TLS supports dual mode using SetOption132 - this flag is now ignored
 //  #define USE_MQTT_AWS_IOT_LIGHT                 // Enable MQTT for AWS IoT in light mode, with user/password instead of private certificate
 #define USE_MQTT_CLIENT_CERT
+#if defined(ESP32) && defined(CONFIG_BT_NIMBLE_ENABLED) && !defined(FIRMWARE_BLUETOOTH) && \
+    (CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32S3)
+ // Enable app-assisted AWS provisioning in every supported ESP32 build.
+ #define USE_AIZO_BLE_PROVISIONING
+#endif
+#ifdef USE_AIZO_BLE_PROVISIONING
+// Uses app-assisted AWS provisioning. Temporary claims stay in RAM; the issued
+// identity is committed to LittleFS. A valid identity makes the device Ready,
+// so no second provisioning attempt is started.
+ #define USE_MQTT_CLIENT_CERT_FILESYSTEM
+ #define USE_UFILESYS
+ #ifndef AIZO_PROVISION_TEMPLATE
+  #define AIZO_PROVISION_TEMPLATE "User_Fleet_Provisioning"
+ #endif
+ #ifndef AIZO_BLE_PASSKEY
+  #define AIZO_BLE_PASSKEY 0                     // 0 = reference app's MAC-derived PIN; override with a per-device PIN
+ #endif
+ #define AIZO_IDENTITY_FILE "/.aizo-identity.json"
+#else
 #define USE_MQTT_CLIENT_CERT_EMBEDDED                     // Enable MQTT with custom client certificate - requires a private key (+11.9k code, +0.4k mem)
 #define USE_MQTT_AWS_IOT                       // [Deprecated] Enable MQTT for AWS IoT - it includes USE_MQTT_CLIENT_CERT but it forces no user account/password
+#endif
                                                    //   Note: you need to generate a private key + certificate per device and update 'tasmota/tasmota_aws_iot.cpp'
                                                    //   Full documentation here: https://github.com/arendst/Tasmota/wiki/AWS-IoT
 // Certificate-only AWS IoT sample. Keep MQTT_HOST empty until the real endpoint is known.
