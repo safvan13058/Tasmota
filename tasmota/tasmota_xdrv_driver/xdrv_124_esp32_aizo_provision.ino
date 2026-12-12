@@ -14,6 +14,7 @@
 #endif
 #define XDRV_124 124
 
+#include <FS.h>
 #include <NimBLEDevice.h>
 #include <atomic>
 // NimBLE's logging macros conflict with Tasmota's enum.
@@ -23,6 +24,9 @@
 #undef LOG_LEVEL_WARN
 #undef LOG_LEVEL_CRITICAL
 #undef LOG_LEVEL_NONE
+
+extern fs::FS *ffsp;
+extern uint8_t ffs_type;
 
 namespace AizoProvision {
 constexpr size_t kMaxClaim = 8192;
@@ -44,6 +48,10 @@ static QueueHandle_t messages = nullptr;
 static std::atomic<uint32_t> session{0};
 static std::atomic<bool> disconnected{false}, queueError{false};
 struct Message { uint32_t session; uint16_t length; char data[513]; };
+
+// Declare these here so the Arduino sketch converter does not add global prototypes.
+static void erase(String& value);
+static bool reply(const String& value);
 
 static void erase(String& value) {
   if (value.length()) { memset(value.begin(), 0, value.length()); }
@@ -348,7 +356,7 @@ static void begin() {
   AddLog(LOG_LEVEL_INFO, PSTR("PROV: BLE %s (%s)"), name.c_str(), status());
 }
 
-static void loop() {
+static void handleLoop() {
   if (!messages) { return; }
   if (disconnected.exchange(false)) { erase(upload); uploadActive = false; wifiReported = false; cloudReported = false; }
   if (queueError.exchange(false)) { error("ble_queue_full_or_invalid_write"); }
@@ -404,7 +412,7 @@ static void loop() {
 bool Xdrv124(uint32_t function) {
   switch (function) {
     case FUNC_INIT: AizoProvision::begin(); break;
-    case FUNC_LOOP: AizoProvision::loop(); break;
+    case FUNC_LOOP: AizoProvision::handleLoop(); break;
     case FUNC_ACTIVE: return true;
   }
   return false;

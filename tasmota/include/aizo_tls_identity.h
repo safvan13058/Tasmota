@@ -75,7 +75,7 @@ class AizoTlsIdentity {
     // Decode on the heap: the Arduino loop also needs stack for TLS and BLE.
     br_x509_decoder_context *decoder = (br_x509_decoder_context*)malloc(sizeof(*decoder));
     if (!decoder) { clear(); return false; }
-    br_x509_decoder_init(decoder, nullptr, nullptr);
+    br_x509_decoder_init(decoder, nullptr, nullptr, nullptr, nullptr);
     br_x509_decoder_push(decoder, certificate.data, certificate.data_len);
     const br_x509_pkey *publicKey = br_x509_decoder_get_pkey(decoder);
     bool matched = false;
