@@ -524,7 +524,7 @@
 //  #define USE_MQTT_TLS_CA_CERT                   // [DEPRECATED] Now TLS supports dual mode using SetOption132 - this flag is now ignored
 //  #define USE_MQTT_AWS_IOT_LIGHT                 // Enable MQTT for AWS IoT in light mode, with user/password instead of private certificate
 #define USE_MQTT_CLIENT_CERT
-#if defined(ESP32) && defined(CONFIG_BT_NIMBLE_ENABLED) && !defined(FIRMWARE_BLUETOOTH) && \
+#if defined(ESP32) && defined(CONFIG_BT_NIMBLE_ENABLED) && !defined(FIRMWARE_BLUETOOTH) && !defined(FIRMWARE_SAFEBOOT) && \
     (CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32C3 || CONFIG_IDF_TARGET_ESP32S3)
  // Enable app-assisted AWS provisioning in every supported ESP32 build.
  #define USE_AIZO_BLE_PROVISIONING

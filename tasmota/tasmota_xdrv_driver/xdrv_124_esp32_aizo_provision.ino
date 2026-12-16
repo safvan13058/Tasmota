@@ -2,6 +2,9 @@
   Aizo app-compatible BLE commissioning and Wi-Fi credential updates.
   SPDX-License-Identifier: GPL-3.0-or-later
 */
+#if defined(FIRMWARE_ZB_GW03_EN) && !defined(USE_AIZO_BLE_PROVISIONING)
+#error "ZB-GW03 requires NimBLE for Aizo provisioning"
+#endif
 #ifdef USE_AIZO_BLE_PROVISIONING
 #if !defined(ESP32) || !defined(CONFIG_BT_NIMBLE_ENABLED)
 #error "Aizo BLE provisioning requires an ESP32 with NimBLE support"
@@ -159,8 +162,8 @@ static void tickProvisioning() {
   if (uploadActive && millis() - uploadAt >= kUploadTimeout) { erase(upload); uploadActive = false; }
   if (wifiPending) { return; }
   if (state == State::Waiting || state == State::Ready) { return; }
-  if (WiFi.status() != WL_CONNECTED) {
-    if (state != State::Connect) { fail("wifi_disconnected"); }
+  if (!HasIP()) {
+    if (state != State::Connect) { fail("network_disconnected"); }
     return;
   }
   // Preserve CA and hostname verification. Tasmota's SNTP provides BearSSL time.
@@ -318,8 +321,10 @@ class CharacteristicCallbacks : public NimBLECharacteristicCallbacks {
 
 static void begin() {
   if (!ffs_type) { AddLog(LOG_LEVEL_ERROR, PSTR("PROV: Flash filesystem unavailable")); return; }
-  thingId = WiFi.macAddress(); thingId.replace(":", ""); thingId.toUpperCase();
-  // AWS policies and the provisioning template use this same MAC-derived ID.
+  char mqttClient[sizeof(TasmotaGlobal.mqtt_client)];
+  Format(mqttClient, SettingsText(SET_MQTT_CLIENT), sizeof(mqttClient));
+  thingId = mqttClient;
+  // AWS policies and the provisioning template use Tasmota's configured MQTT client ID.
   strlcpy(TasmotaGlobal.mqtt_client, thingId.c_str(), sizeof(TasmotaGlobal.mqtt_client));
   // Filesystem has been initialized by now (MQTT's PRE_INIT may run earlier).
   loadTlsDir();
@@ -334,7 +339,10 @@ static void begin() {
   }
   if (pin < 100000 || pin > 999999) { AddLog(LOG_LEVEL_ERROR, PSTR("PROV: Invalid BLE passkey")); return; }
   String name = "Aizo-" + thingId;
-  if (!NimBLEDevice::init(name.c_str())) { return; }
+  if (!NimBLEDevice::init(name.c_str())) {
+    AddLog(LOG_LEVEL_ERROR, PSTR("PROV: BLE initialization failed"));
+    return;
+  }
   NimBLEDevice::setMTU(247);
   NimBLEDevice::setSecurityAuth(true, true, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
@@ -352,8 +360,11 @@ static void begin() {
   NimBLEAdvertising *advertising = NimBLEDevice::getAdvertising();
   advertising->addServiceUUID(uint16_t(0x180F));
   advertising->enableScanResponse(true); advertising->setName(name.c_str());
-  advertising->start();
-  AddLog(LOG_LEVEL_INFO, PSTR("PROV: BLE %s (%s)"), name.c_str(), status());
+  if (!advertising->start()) {
+    AddLog(LOG_LEVEL_ERROR, PSTR("PROV: BLE advertising failed for %s"), name.c_str());
+    return;
+  }
+  AddLog(LOG_LEVEL_INFO, PSTR("PROV: BLE advertising started as %s (%s)"), name.c_str(), status());
 }
 
 static void handleLoop() {

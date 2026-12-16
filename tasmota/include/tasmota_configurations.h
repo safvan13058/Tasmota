@@ -1077,9 +1077,11 @@
         #define PW_FTP "pass"
       #endif
     #endif // ESP8266
-    #define USE_SPI
-    #define USE_SDCARD
-    #define USE_PING
+    #ifndef FIRMWARE_ZB_GW03_EN
+      #define USE_SPI
+      #define USE_SDCARD
+      #define USE_PING
+    #endif
   #endif // FIRMWARE_MINIMAL
 
   #ifdef USE_RULES

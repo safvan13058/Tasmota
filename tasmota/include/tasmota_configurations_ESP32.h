@@ -513,11 +513,6 @@
 #undef FALLBACK_MODULE
 #define FALLBACK_MODULE        WEMOS             // [Module2] Select default module on fast reboot where USER_MODULE is user template
 
-#ifdef FIRMWARE_ZB_GW03_EN
-  #undef MODULE
-  #define MODULE               USER_MODULE       // Apply the ZB-GW03 user template on a fresh configuration
-#endif
-
 #define USE_INFLUXDB                             // Enable influxdb support (+5k code)
 
 #undef USE_DOMOTICZ
@@ -553,6 +548,88 @@
 //#endif
 
 #endif // FIRMWARE_ZBBRDGPRO
+
+/*********************************************************************************************\
+ * [tasmota32-ZB-GW03-EN] Ethernet Zigbee gateway with Aizo BLE provisioning
+\*********************************************************************************************/
+
+#ifdef FIRMWARE_ZB_GW03_EN
+
+#undef MODULE
+#define MODULE USER_MODULE
+#undef APP_TIMEZONE
+#define APP_TIMEZONE 8
+#undef MDNS_ENABLED
+#define MDNS_ENABLED true
+#define USE_DISCOVERY
+#undef MQTT_HOST_DISCOVERY
+
+#define USE_ETHERNET
+#undef ETH_TYPE
+#define ETH_TYPE 0                               // LAN8720
+#undef ETH_ADDRESS
+#define ETH_ADDRESS 1
+#undef ETH_CLKMODE
+#define ETH_CLKMODE 3                            // GPIO17 clock output
+
+#define USE_I2C
+#define USE_ZIGBEE
+#undef USE_ZIGBEE_ZNP
+#define USE_ZIGBEE_EZSP
+#define USE_ZIGBEE_EEPROM
+#undef USE_ZIGBEE_CHANNEL
+#define USE_ZIGBEE_CHANNEL 26
+
+#undef USE_AUTOCONF
+#undef USE_EXTENSION_MANAGER
+#undef USE_BERRY
+#undef USE_BERRY_TCPSERVER
+#undef USE_MATTER_DEVICE
+#undef USE_HOME_ASSISTANT
+#undef USE_TASMOTA_DISCOVERY
+#undef USE_DOMOTICZ
+#undef USE_TCP_BRIDGE
+#undef USE_SERIAL_BRIDGE
+#undef USE_EMULATION_HUE
+#undef USE_EMULATION_WEMO
+#undef USE_TIMERS
+#undef USE_TIMERS_WEB
+#undef USE_SUNRISE
+#undef USE_LOCATION
+#undef USE_RULES
+#undef USE_IMPROV
+#undef USE_GPIO_VIEWER
+#undef ROTARY_V1
+#undef USE_SONOFF_RF
+#undef USE_RF_FLASH
+#undef USE_SONOFF_SC
+#undef USE_TUYA_MCU
+#undef USE_AIZO_MCU
+#undef USE_ARMTRONIX_DIMMERS
+#undef USE_PS_16_DZ
+#undef USE_SONOFF_IFAN
+#undef USE_BUZZER
+#undef USE_ARILUX_RF
+#undef USE_SHUTTER
+#undef USE_DEEPSLEEP
+#undef USE_EXS_DIMMER
+#undef USE_DEVICE_GROUPS
+#undef USE_AC_ZERO_CROSS_DIMMER
+#undef USE_PWM_DIMMER
+#undef USE_SONOFF_D1
+#undef USE_SHELLY_DIMMER
+#undef USE_LIGHT
+#undef USE_WS2812
+#undef USE_COUNTER
+#undef USE_DS18x20
+#undef USE_ENERGY_SENSOR
+#undef USE_DHT
+#undef USE_IR_REMOTE
+#undef USE_ESP32_SENSORS
+#undef USE_ADC
+#undef USE_NETWORK_LIGHT_SCHEMES
+
+#endif  // FIRMWARE_ZB_GW03_EN
 
 /*********************************************************************************************\
  * [tasmota32-nspanel]

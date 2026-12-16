@@ -32,7 +32,7 @@
 BearSSL::WiFiClientSecure_light *tlsClient;
 #endif
 #ifdef USE_MQTT_CLIENT_CERT_FILESYSTEM
-#include "aizo_tls_identity.h"
+#include "include/aizo_tls_identity.h"
 static AizoTlsIdentity AizoDeviceIdentity;
 #endif
 WiFiClient EspClient; // Wifi Client - non-TLS
