@@ -42,6 +42,7 @@ static String eventTopic, eventPayload, lastError;
 static bool uploadActive = false, scanActive = false, wifiPending = false;
 static uint32_t uploadAt = 0, phaseAt = 0, wifiAt = 0;
 static bool wifiReported = false, cloudReported = false;
+static bool timeSyncWaitLogged = false;
 static AizoTlsIdentity claimIdentity;
 static BearSSL::WiFiClientSecure_light *claimTls = nullptr;
 static PubSubClient *mqtt = nullptr;
@@ -77,6 +78,10 @@ static bool reply(const String& value) {
 
 static void error(const char *reason) { reply(String("{\"error\":\"") + reason + "\"}"); }
 
+static void stage(const char *name) {
+  AddLog(LOG_LEVEL_INFO, PSTR("PROV: Stage: %s"), name);
+}
+
 static void stopClaim() {
   if (mqtt) { mqtt->disconnect(); delete mqtt; mqtt = nullptr; }
   if (claimTls) { claimTls->stop(); delete claimTls; claimTls = nullptr; }
@@ -94,6 +99,7 @@ static void fail(const char *reason) {
   erase(claimKey); claimCert = "";
   erase(upload); uploadActive = false;
   state = State::Waiting;
+  stage("waiting_for_app_claim");
 }
 
 static String registerTopic() {
@@ -123,9 +129,11 @@ static void consumeEvent() {
     if (!ownershipToken.length() || !identity.load(deviceCert.c_str(), deviceKey.c_str())) {
       fail("invalid_issued_identity"); return;
     }
+    stage("certificate_issued");
     state = State::Register;
   } else if (state == State::Registration && topic == registerTopic() + "/accepted") {
     if (thingId != root["thingName"].getStr()) { fail("thing_name_mismatch"); return; }
+    stage("thing_registered");
     state = State::Persist;
   } else { fail("unexpected_aws_response"); return; }
   erase(eventPayload);
@@ -159,7 +167,10 @@ static bool saveIdentity() {
 }
 
 static void tickProvisioning() {
-  if (uploadActive && millis() - uploadAt >= kUploadTimeout) { erase(upload); uploadActive = false; }
+  if (uploadActive && millis() - uploadAt >= kUploadTimeout) {
+    AddLog(LOG_LEVEL_WARN, PSTR("PROV: Claim upload timed out; waiting for a new claim"));
+    erase(upload); uploadActive = false;
+  }
   if (wifiPending) { return; }
   if (state == State::Waiting || state == State::Ready) { return; }
   if (!HasIP()) {
@@ -167,8 +178,13 @@ static void tickProvisioning() {
     return;
   }
   // Preserve CA and hostname verification. Tasmota's SNTP provides BearSSL time.
-  if (Rtc.utc_time < 1700000000) { return; }
+  if (Rtc.utc_time < 1700000000) {
+    if (!timeSyncWaitLogged) { stage("waiting_for_time_sync"); timeSyncWaitLogged = true; }
+    return;
+  }
+  timeSyncWaitLogged = false;
   if (state == State::Connect) {
+    stage("connecting_to_aws");
     stopClaim();
     if (!claimIdentity.load(claimCert.c_str(), claimKey.c_str())) { fail("invalid_claim_identity"); return; }
     claimTls = new BearSSL::WiFiClientSecure_light(4096, 4096);
@@ -183,12 +199,14 @@ static void tickProvisioning() {
     mqtt->setCallback(mqttEvent);
     mqtt->setServer(SettingsText(SET_MQTT_HOST), 8883);
     if (!mqtt->connect(thingId.c_str())) { fail("claim_connect_failed"); return; }
+    stage("subscribing_to_aws_topics");
     String topic = registerTopic();
     if (!mqtt->subscribe("$aws/certificates/create/json/accepted", 1) ||
         !mqtt->subscribe("$aws/certificates/create/json/rejected", 1) ||
         !mqtt->subscribe((topic + "/accepted").c_str(), 1) ||
         !mqtt->subscribe((topic + "/rejected").c_str(), 1)) { fail("subscribe_failed"); return; }
     state = State::Certificate; phaseAt = millis();
+    stage("requesting_certificate");
     if (!mqtt->publish("$aws/certificates/create/json", "")) { fail("certificate_request_failed"); }
   } else if (state == State::Certificate || state == State::Registration) {
     bool connected = mqtt && mqtt->loop();
@@ -196,6 +214,7 @@ static void tickProvisioning() {
     if (state != State::Certificate && state != State::Registration) { return; }
     if (!connected || millis() - phaseAt >= kResponseTimeout) { fail("aws_response_timeout_or_disconnect"); }
   } else if (state == State::Register) {
+    stage("registering_thing");
     JsonGeneratorObject parameters, request;
     parameters.addStr("ThingName", thingId.c_str());
     parameters.addStr("SerialNumber", thingId.c_str());
@@ -204,6 +223,7 @@ static void tickProvisioning() {
     state = State::Registration; phaseAt = millis();
     if (!mqtt->publish(registerTopic().c_str(), request.toString().c_str())) { fail("register_request_failed"); }
   } else if (state == State::Persist) {
+    stage("saving_identity");
     if (!ffs_type || !saveIdentity()) { fail("identity_filesystem_write_failed"); return; }
     stopClaim(); erase(claimKey); claimCert = ""; erase(deviceKey); deviceCert = ""; erase(ownershipToken);
     loadTlsDir();
@@ -212,6 +232,7 @@ static void tickProvisioning() {
     Mqtt.retry_counter = 1;
     reply("{\"status\":\"ready\"}");
     AddLog(LOG_LEVEL_INFO, PSTR("PROV: Registered identity committed to filesystem"));
+    stage("ready");
   }
 }
 
@@ -263,6 +284,7 @@ static void handle(char *message) {
   if (command == "provision_abort") {
     stopClaim(); erase(upload); erase(claimKey); claimCert = ""; erase(deviceKey); deviceCert = ""; erase(ownershipToken);
     uploadActive = false; state = State::Waiting; lastError = "";
+    stage("upload_aborted_waiting_for_claim");
     reply("{\"status\":\"upload_aborted\"}"); return;
   }
   if (state != State::Waiting) { error("busy"); return; }
@@ -270,6 +292,7 @@ static void handle(char *message) {
     erase(upload);
     if (!upload.reserve(kMaxClaim)) { error("upload_allocation_failed"); return; }
     uploadActive = true; uploadAt = millis();
+    stage("receiving_claim_bundle");
     reply("{\"status\":\"upload_ready\",\"offset\":0}");
   } else if (command == "provision_chunk") {
     const char *data = root["data"].getStr();
@@ -280,6 +303,7 @@ static void handle(char *message) {
     size_t before = upload.length(); upload += data;
     if (upload.length() != before + count) { error("upload_allocation_failed"); return; }
     uploadAt = millis();
+    AddLog(LOG_LEVEL_INFO, PSTR("PROV: Claim chunk received (%u bytes, total %u)"), unsigned(count), unsigned(upload.length()));
     reply(String("{\"status\":\"chunk_saved\",\"offset\":") + upload.length() + "}");
   } else if (command == "provision_commit") {
     if (!uploadActive || millis() - uploadAt >= kUploadTimeout) { error("invalid_claim_bundle"); return; }
@@ -293,6 +317,7 @@ static void handle(char *message) {
     }
     claimCert = cert; claimKey = key; erase(key); erase(upload); uploadActive = false;
     claimIdentity.clear(); lastError = ""; state = State::Connect;
+    stage("claim_validated");
     reply("{\"status\":\"claim_queued\"}");
   } else { error("unknown_provisioning_command"); }
 }
@@ -329,6 +354,7 @@ static void begin() {
   // Filesystem has been initialized by now (MQTT's PRE_INIT may run earlier).
   loadTlsDir();
   state = AizoDeviceIdentity.key ? State::Ready : State::Waiting;
+  stage(AizoDeviceIdentity.key ? "ready_existing_identity" : "waiting_for_app_claim");
   ffsp->remove(AIZO_IDENTITY_FILE ".tmp"); // An interrupted write is not a committed identity.
   messages = xQueueCreate(8, sizeof(Message));
   if (!messages) { AddLog(LOG_LEVEL_ERROR, PSTR("PROV: BLE queue allocation failed")); return; }
