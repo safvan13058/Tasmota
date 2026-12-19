@@ -131,13 +131,16 @@ namespace AizoProvision
     eventTopic = "";
   }
 
-  static void fail(const char *reason)
+  static void fail(const char *reason, bool preserveIssuedIdentity = false)
   {
     AddLog(LOG_LEVEL_INFO, PSTR("PROV: Provisioning failed: %s; returning to claim upload"), reason);
     stopClaim();
-    erase(deviceKey);
-    deviceCert = "";
-    erase(ownershipToken);
+    if (!preserveIssuedIdentity)
+    {
+      erase(deviceKey);
+      deviceCert = "";
+      erase(ownershipToken);
+    }
     lastError = reason;
     AddLog(LOG_LEVEL_ERROR, PSTR("PROV: %s"), reason); // Never log credential payloads.
     // App claims are short-lived. Ask for a fresh claim after any failed attempt.
@@ -195,7 +198,7 @@ namespace AizoProvision
              unsigned(deviceCert.length()),
              unsigned(deviceKey.length()),
              unsigned(ownershipToken.length()));
-      AddLog(LOG_LEVEL_INFO, PSTR("PROV: issued identity deviceCert=%s devicekey=%s ownershiptoken=%s"), deviceCert.c_str(), deviceKey.c_str(), ownershipToken.c_str());
+      // Never log certificate, private key, or ownership token contents.
       // AizoTlsIdentity identity;
       // if (!ownershipToken.length() || !identity.load(deviceCert.c_str(), deviceKey.c_str()))
       // {
@@ -385,21 +388,23 @@ namespace AizoProvision
       AddLog(LOG_LEVEL_INFO, PSTR("PROV: Saving issued device identity to filesystem"));
       if (!ffs_type || !saveIdentity())
       {
-        fail("identity_filesystem_write_failed");
+        fail("identity_filesystem_write_failed", true);
         return;
       }
       stopClaim();
       erase(claimKey);
       claimCert = "";
-      erase(deviceKey);
-      deviceCert = "";
-      erase(ownershipToken);
       loadTlsDir();
       if (!AizoDeviceIdentity.key)
       {
-        fail("identity_filesystem_load_failed");
+        fail("identity_filesystem_load_failed", true);
         return;
       }
+      // Clear the issued credentials only after the saved pair has been
+      // reloaded and validated by loadTlsDir().
+      erase(deviceKey);
+      deviceCert = "";
+      erase(ownershipToken);
       state = State::Ready;
       lastError = "";
       Mqtt.retry_counter = 1;
