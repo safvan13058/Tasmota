@@ -72,17 +72,11 @@ enum jsmnerr {
  * start	start position in JSON data string
  * end		end position in JSON data string
  */
-// size of bitfield, sum is 32
-#define JSMN_TYPE_B    4
-#define JSMN_SIZE_B    6    // max 63 items per level (ex: max 63 keys per object)
-#define JSMN_START_B  11    // max 2KB input buffer
-#define JSMN_LEN_B    11    // max 2KB per item
-
 typedef struct jsmntok {
-  jsmntype_t type : JSMN_TYPE_B;
-  unsigned int size : JSMN_SIZE_B;
-  unsigned int start : JSMN_START_B;
-  unsigned int len : JSMN_LEN_B;
+  uint8_t type;
+  uint8_t size;
+  uint16_t start;
+  uint16_t len;
 } jsmntok_t;
 
 /**

@@ -303,7 +303,10 @@ void MqttInit(void)
   Settings->flag5.tls_use_fingerprint = false;
   Settings->flag4.mqtt_no_retain = true;
   Settings->mqtt_port = 8883;
-  if (!strlen(SettingsText(SET_MQTT_HOST))) { SettingsUpdateText(SET_MQTT_HOST, MQTT_HOST); }
+  if (!strlen(SettingsText(SET_MQTT_HOST)))
+  {
+    SettingsUpdateText(SET_MQTT_HOST, MQTT_HOST);
+  }
 #endif
 #if defined(USE_MQTT_TLS) && defined(USE_MQTT_CLIENT_CERT) && defined(USE_MQTT_CLIENT_CERT_EMBEDDED)
   // Use the compiled-in broker when no MQTT host/port has been saved yet.
@@ -1565,7 +1568,7 @@ void MqttPublishAllPowerState(void)
     if (IsModuleIfan())
     {
       break;
-    }  // Report status of light relay only
+    } // Report status of light relay only
 #endif // USE_SONOFF_IFAN
   }
 }
@@ -1754,7 +1757,10 @@ void MqttReconnect(void)
 {
 #ifdef USE_AIZO_BLE_PROVISIONING
   // Provisioning owns its own MQTT connection until a registered identity exists.
-  if (!AizoDeviceIdentity.key) { return; }
+  if (!AizoDeviceIdentity.key)
+  {
+    return;
+  }
 #endif
   if (!strlen(TasmotaGlobal.mqtt_client))
   { // Do it here as it needs the MAC address from a possible hosted MCU available after WiFi connection
@@ -2865,24 +2871,38 @@ void loadTlsDir(void)
   AWS_IoT_Private_Key = nullptr;
   AWS_IoT_RSA_Private_Key = nullptr;
   AWS_IoT_Client_Certificate = nullptr;
-  if (!AizoDeviceIdentity.key) {
+  if (!AizoDeviceIdentity.key)
+  {
     size_t length = TfsFileSize(AIZO_IDENTITY_FILE);
-    if (!length || length > 12288) { return; }
-    char *buffer = (char*)calloc(length + 1, 1);
-    if (!buffer) { return; }
-    bool loaded = TfsLoadFile(AIZO_IDENTITY_FILE, (uint8_t*)buffer, length);
-    if (loaded) {
+    AddLog(LOG_LEVEL_INFO,
+           PSTR("TLS: Identity file size=%u"),
+           unsigned(length));
+    if (!length || length > 12288)
+    {
+      return;
+    }
+    char *buffer = (char *)calloc(length + 1, 1);
+    if (!buffer)
+    {
+      return;
+    }
+    bool loaded = TfsLoadFile(AIZO_IDENTITY_FILE, (uint8_t *)buffer, length);
+    AddLog(LOG_LEVEL_INFO, PSTR("TLS: tfs loaded file"));
+    if (loaded)
+    {
+      AddLog(LOG_LEVEL_INFO, PSTR("TLS: MQTT identity Loaded"));
       JsonParser parser(buffer);
       JsonParserObject root = parser.getRootObject();
       String expectedThing = WiFi.macAddress();
-      expectedThing.replace(":", ""); expectedThing.toUpperCase();
-      loaded = root && expectedThing == root["thingName"].getStr() &&
-               root["certificatePem"].isStr() && root["privateKey"].isStr() &&
-               AizoDeviceIdentity.load(root["certificatePem"].getStr(), root["privateKey"].getStr());
+      expectedThing.replace(":", "");
+      expectedThing.toUpperCase();
+      loaded = root && root["certificatePem"].isStr() && root["privateKey"].isStr() && AizoDeviceIdentity.load(root["certificatePem"].getStr(), root["privateKey"].getStr());
     }
+
     memset(buffer, 0, length);
     free(buffer);
-    if (!loaded) {
+    if (!loaded)
+    {
       AddLog(LOG_LEVEL_ERROR, PSTR("TLS: Invalid filesystem MQTT identity"));
       return;
     }
