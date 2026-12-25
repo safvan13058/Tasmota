@@ -54,7 +54,7 @@ class AizoTlsIdentity {
     return true;
   }
 
-  bool load(const char *certPem, const char *keyPem) {
+  bool load(const char *certPem, const char *keyPem, bool validateKeyPair = true) {
     clear();
     const char *label = strstr(keyPem, "BEGIN RSA PRIVATE KEY") ? "RSA PRIVATE KEY" :
                         strstr(keyPem, "BEGIN EC PRIVATE KEY") ? "EC PRIVATE KEY" : "PRIVATE KEY";
@@ -72,6 +72,9 @@ class AizoTlsIdentity {
         !decode(certPem, "CERTIFICATE", &certificate.data, &certificate.data_len)) {
       clear(); return false;
     }
+    // The TLS identity still needs valid, decodable PEM and DER objects, but
+    // callers may defer certificate/key matching to the TLS handshake.
+    if (!validateKeyPair) { return true; }
     // Decode on the heap: the Arduino loop also needs stack for TLS and BLE.
     br_x509_decoder_context *decoder = (br_x509_decoder_context*)malloc(sizeof(*decoder));
     if (!decoder) { clear(); return false; }

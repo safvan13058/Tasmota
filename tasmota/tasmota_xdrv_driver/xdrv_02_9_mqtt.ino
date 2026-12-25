@@ -2896,7 +2896,9 @@ void loadTlsDir(void)
       String expectedThing = WiFi.macAddress();
       expectedThing.replace(":", "");
       expectedThing.toUpperCase();
-      loaded = root && root["certificatePem"].isStr() && root["privateKey"].isStr() && AizoDeviceIdentity.load(root["certificatePem"].getStr(), root["privateKey"].getStr());
+      loaded = root && root["certificatePem"].isStr() && root["privateKey"].isStr() &&
+               AizoDeviceIdentity.load(root["certificatePem"].getStr(),
+                                       root["privateKey"].getStr(), false);
     }
 
     memset(buffer, 0, length);

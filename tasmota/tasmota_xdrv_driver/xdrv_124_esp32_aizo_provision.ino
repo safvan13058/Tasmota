@@ -65,6 +65,7 @@ namespace AizoProvision
   struct Message
   {
     uint32_t session;
+    bool authenticated;
     uint16_t length;
     char data[513];
   };
@@ -102,10 +103,6 @@ namespace AizoProvision
       return false;
     }
     NimBLEConnInfo peer = server->getPeerInfo(uint8_t(0));
-    if (!peer.isEncrypted() || !peer.isAuthenticated())
-    {
-      return false;
-    }
     characteristic->setValue(value.c_str());
     return characteristic->notify(peer.getConnHandle());
   }
@@ -413,7 +410,7 @@ namespace AizoProvision
     }
   }
 
-  static void handle(char *message)
+  static void handle(char *message, bool authenticated)
   {
     JsonParser parser(message);
     JsonParserObject root = parser.getRootObject();
@@ -423,6 +420,11 @@ namespace AizoProvision
       return;
     }
     String command = root["command"].getStr();
+    if (command.startsWith("provision_") && !authenticated)
+    {
+      error("pairing_required_for_provisioning");
+      return;
+    }
     if (command == "provision_status")
     {
       JsonGeneratorObject result;
@@ -632,10 +634,6 @@ namespace AizoProvision
   {
     void onWrite(NimBLECharacteristic *c, NimBLEConnInfo &peer) override
     {
-      if (!peer.isEncrypted() || !peer.isAuthenticated())
-      {
-        return;
-      }
       const auto value = c->getValue();
       if (!value.size() || value.size() > 512 || memchr(value.data(), 0, value.size()))
       {
@@ -644,6 +642,7 @@ namespace AizoProvision
       }
       Message message;
       message.session = session.load();
+      message.authenticated = peer.isEncrypted() && peer.isAuthenticated();
       message.length = value.size();
       memcpy(message.data, value.data(), value.size());
       message.data[value.size()] = 0;
@@ -708,7 +707,6 @@ namespace AizoProvision
     NimBLEService *service = server->createService(uint16_t(0x180F));
     characteristic = service->createCharacteristic(uint16_t(0x2A19),
                                                    NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::NOTIFY |
-                                                       NIMBLE_PROPERTY::READ_AUTHEN | NIMBLE_PROPERTY::WRITE_AUTHEN,
                                                    512);
     characteristic->setValue("Hello, world!");
     characteristic->setCallbacks(new CharacteristicCallbacks());
@@ -747,7 +745,7 @@ namespace AizoProvision
     {
       if (message.session == session.load() && server && server->getConnectedCount())
       {
-        handle(message.data);
+        handle(message.data, message.authenticated);
       }
       memset(message.data, 0, sizeof(message.data));
     }

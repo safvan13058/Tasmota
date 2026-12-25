@@ -120,6 +120,7 @@ void ZbPairDecision(bool approve) {
         candidate.rejected = true;
         ZbPairLeave(shortaddr);
         ZbPairForget(ieee);
+        ZbPairForget(shortaddr);
         ZbPairPublish("Rejected", ieee, shortaddr);
       }
       ResponseCmndDone();
