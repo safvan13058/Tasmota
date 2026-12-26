@@ -1,6 +1,15 @@
 # Zigbee Pair Approval
 
-When Zigbee pairing mode is enabled, a newly discovered device is held for approval. Previously saved devices remain trusted. A pending device must be approved or rejected within 30 seconds.
+Open the Zigbee join window with `ZbPermitJoin 1` before pairing a new device. This opens the window for 60 seconds. Use `ZbPermitJoin 0` to close it early. The MQTT topic suffixes are `ZbPermitJoin` and the payloads are `1` or `0`.
+
+When Zigbee pairing mode is enabled, a newly discovered device is held for approval. Previously saved devices remain trusted. A pending device must be approved or rejected within 30 seconds. `ZbPermitJoin` controls whether devices can join the network; it does not approve a pending device. Use `ZbPairApprove` or `ZbPairReject` below to decide each pending request.
+
+Example MQTT command to open the join window:
+
+```text
+Topic:   cmnd/A4F00F6CB25C/ZbPermitJoin
+Payload: 1
+```
 
 The device publishes a `ZbPair` event when a new device is waiting. The event contains its IEEE address and current short address. Use the IEEE address from this event when issuing an approval or rejection command.
 
